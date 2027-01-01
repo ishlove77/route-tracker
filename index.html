@@ -4,70 +4,116 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>박진영 경로 트래커</title>
+<title>박진영 트래커</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--ink:light-dark(#14161b,#f2f3f5);--sub:light-dark(#5b606b,#a5abb8);--line:light-dark(#dfe1e6,#30343d);--go:#e8452c}
+:root{color-scheme:light;--ink:#14263f;--sub:#56677f;--line:#dbe4ee;--sea:#1767b5;--pale:#e5f0fb;--sun:#ffb629;--red:#d8432f}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
-#map{flex:1;min-height:180px;background:light-dark(#e8eaed,#24272e);z-index:0}
-#panel{padding:14px 16px calc(14px + env(safe-area-inset-bottom));max-height:58%;overflow-y:auto}
+body{display:flex;flex-direction:column;background:#fff;color:var(--ink);font:16px/1.45 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line)}
+header svg{width:36px;height:36px;flex:none}
 h1{font-size:18px;margin:0}
-#status{margin:2px 0 10px;color:var(--sub);font-size:14px}
-#status.bad{color:light-dark(#b3261e,#ff9a8c)}
+button{min-height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--pale);color:var(--sea);font:inherit;font-weight:700;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#stage{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#dfe8f0;z-index:0}
+#card{position:absolute;z-index:2;top:12px;left:12px;right:72px;max-width:400px;padding:12px 14px;border-radius:18px;background:#fff;box-shadow:0 3px 14px #14263f2e}
+#status{margin:0;font-size:14px;font-weight:700;color:var(--sea)}
+#status.bad{color:var(--red)}
+#left{display:block;font-size:20px;font-weight:800}
+#track{position:relative;height:6px;margin:30px 14px 8px 6px;border-radius:3px;background:var(--line)}
+#track i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--sea)}
+#track span{position:absolute;bottom:3px;width:32px;margin-left:-16px}
+#track svg{display:block;width:32px;height:32px}
+#ends{display:flex;word-break:keep-all;justify-content:space-between;gap:12px;font-size:13px;color:var(--sub)}
+#ends span:last-child{text-align:right}
+#etaline{margin:6px 0 0;font-size:14px;color:var(--sub)}#eta{color:var(--ink)}
+#tools{position:absolute;z-index:2;top:12px;right:12px;display:grid;gap:10px}
+#tools button{width:48px;height:48px;padding:12px;border-radius:50%;background:#fff;box-shadow:0 3px 14px #14263f2e}
+#tools svg{display:block;width:24px;height:24px;fill:none;stroke:var(--sea);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gull{background:none;border:0}.gull svg{width:56px;height:56px;filter:drop-shadow(0 2px 3px #14263f66)}
+.pin{background:none;border:0}.pin b{display:block;width:max-content;transform:translate(-50%,-120%);padding:3px 10px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px}.pin.to b{background:var(--red)}
+#bottom{padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#sharerow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#sharerow button{min-height:44px;color:var(--red);background:#fdecea;flex:none}
+.note,#empty{color:var(--sub);font-size:14px;margin:0}
+.row{display:flex;gap:8px}.row button{flex:1}
+#main{background:var(--sea);color:#fff}
+#sheet{position:absolute;z-index:3;left:0;right:0;bottom:0;max-height:62%;overflow-y:auto;padding:16px;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -4px 20px #14263f33}
 #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px}
 #stats dt{color:var(--sub);font-size:13px}
-#stats dd{margin:0;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
-.row{display:flex;gap:8px}
-button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
-button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
-.row button{flex:1}
-#main{background:var(--go);border-color:var(--go);color:#fff;flex:2}
-#trip{margin:0 0 12px;overflow-wrap:anywhere}#trip div{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
-progress{display:block;width:100%;height:10px;margin:6px 0;accent-color:var(--go)}
-label{display:block;font-size:14px;color:var(--sub)}#link,#sharelink{width:100%;min-height:44px;margin:4px 0 8px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit}
-[hidden]{display:none!important}
-h2{font-size:15px;margin:18px 0 4px}
-#list{list-style:none;margin:0;padding:0}
+#stats dd{margin:0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+label{display:block;font-size:14px;color:var(--sub)}#link,#sharelink{width:100%;min-height:46px;margin:4px 0 8px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit}
+h2{font-size:16px;margin:20px 0 4px}
+#list{list-style:none;margin:0 0 12px;padding:0}
 #list li{border-top:1px solid var(--line);padding:10px 0}
 #list small{display:block;color:var(--sub);margin-bottom:6px}
-.note,#empty{color:var(--sub);font-size:14px;margin:0 0 10px}
+#cheer{width:min(340px,calc(100vw - 32px));padding:0;border:0;border-radius:24px;overflow:hidden;color:var(--ink);text-align:center}
+#cheer::backdrop{background:#14263f99}
+#cheer>svg{display:block;width:100%}
+#cheer div{word-break:keep-all;padding:18px 20px 20px}#cheer h2{font-size:26px;margin:0 0 4px}#cheer p{margin:0 0 16px;color:var(--sub);overflow-wrap:anywhere}#cheer button{width:100%;background:var(--sea);color:#fff}
+@media(max-height:600px){#etaline{display:none}}
 </style>
 </head>
 <body>
-<div id="map"></div>
-<section id="panel">
-  <h1 id="title">박진영 경로 트래커</h1>
-  <p id="status" role="status">시작을 누르면 이 폰의 위치를 기록해요.</p>
-  <div id="trip"><b id="dest"></b><progress id="bar" max="100" value="0" aria-label="목적지까지 진행률"></progress>
-    <div><span id="left"></span><span>도착 예상 <b id="eta">-</b></span></div></div>
-  <dl id="stats">
-    <div><dt>거리</dt><dd id="dist">0 m</dd></div>
-    <div><dt>시간</dt><dd id="time">0:00</dd></div>
-    <div><dt>평균 속도</dt><dd id="speed">-</dd></div>
-  </dl>
-  <div class="row">
-    <button id="main">시작</button>
-    <button id="stop" hidden>종료·저장</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="gull" viewBox="0 0 64 64">
+  <path d="M25 52v7h-5M37 52v7h-5" fill="none" stroke="#f08a1d" stroke-width="3" stroke-linecap="round"/>
+  <path d="M9 30h11v18H13a6 6 0 0 1-6-6V32z" fill="#d8432f"/><path d="M7 38h12v6H8z" fill="#a92f1f"/>
+  <path d="M17 24C17 12 25 5 35 5s17 7 17 17c0 5-1 8-1 13 0 12-8 19-19 19S13 47 15 37z" fill="#fff" stroke="#14263f" stroke-width="2"/>
+  <path d="M16 33c9-2 17 3 18 12-6 6-16 6-20-1z" fill="#8fa6bd" stroke="#14263f" stroke-width="2"/>
+  <path d="M49 19l12 4-12 5z" fill="#ffb629" stroke="#14263f" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="42" cy="18" r="3" fill="#14263f"/><circle cx="43" cy="17" r="1" fill="#fff"/><circle cx="38" cy="25" r="3" fill="#ffc9bd"/>
+  <path d="M19 13C22 4 30 1 37 2s11 5 13 9z" fill="#1767b5" stroke="#14263f" stroke-width="2"/><path d="M44 10l13 1c0 3-6 4-12 3z" fill="#14263f"/>
+</symbol></svg>
+<header><svg aria-hidden="true"><use href="#gull"/></svg><h1 id="title">박진영 트래커</h1></header>
+<div id="stage">
+  <div id="map"></div>
+  <section id="card">
+    <p id="status" role="status">시작을 누르면 이 폰의 위치를 기록해요.</p>
+    <div id="trip">
+      <b id="left"></b>
+      <progress id="bar" max="100" value="0" aria-label="목적지까지 진행률" hidden></progress>
+      <div id="track"><i id="fill"></i><span id="walker"><svg aria-hidden="true"><use href="#gull"/></svg></span></div>
+      <div id="ends"><span id="from"></span><span id="dest"></span></div>
+      <p id="etaline">도착 예상 <b id="eta">-</b></p>
+    </div>
+  </section>
+  <div id="tools">
+    <button id="locate" aria-label="현재 위치로"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <button id="whole" aria-label="전체 경로 보기"><svg viewBox="0 0 24 24"><path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/></svg></button>
   </div>
-  <div id="own">
-  <h2>실시간 공유</h2>
-  <p id="shareinfo" class="note">공유를 시작하면 링크를 받은 사람만 내 위치를 볼 수 있어요.</p>
-  <label for="sharelink" hidden id="sharelabel">보낼 링크</label>
-  <input id="sharelink" readonly hidden>
-  <div class="row"><button id="share">공유 시작</button><button id="unshare" hidden>공유 끝내기</button></div>
-  <h2>목적지 바꾸기</h2>
-  <label for="link">네이버 지도 길찾기의 긴 링크 (naver.me 짧은 링크는 안 돼요)</label>
-  <input id="link" type="url" placeholder="https://qp.map.naver.com/…" autocomplete="off">
-  <button id="setdest">목적지 적용</button>
-  <h2>저장된 경로</h2>
-  <p id="empty">아직 없어요.</p>
-  <ul id="list"></ul>
-  <button id="import">GPX 불러오기</button>
-  <input id="file" type="file" accept=".gpx,application/gpx+xml,text/xml" hidden>
-  </div>
-</section>
+  <section id="sheet" hidden>
+    <dl id="stats">
+      <div><dt>이동 거리</dt><dd id="dist">0 m</dd></div>
+      <div><dt>시간</dt><dd id="time">0:00</dd></div>
+      <div><dt>평균 속도</dt><dd id="speed">-</dd></div>
+    </dl>
+    <div class="row"><button id="stop" hidden>기록 종료·저장</button></div>
+    <label for="sharelink" hidden id="sharelabel">공유 링크</label>
+    <input id="sharelink" readonly hidden>
+    <h2>출발지·도착지 바꾸기</h2>
+    <label for="link">네이버 지도 길찾기의 긴 링크 (naver.me 짧은 링크는 안 돼요)</label>
+    <input id="link" type="url" placeholder="https://qp.map.naver.com/…" autocomplete="off">
+    <button id="setdest">적용</button>
+    <h2>저장된 경로</h2>
+    <p id="empty">아직 없어요.</p>
+    <ul id="list"></ul>
+    <button id="import">GPX 불러오기</button>
+    <input id="file" type="file" accept=".gpx,application/gpx+xml,text/xml" hidden>
+  </section>
+</div>
+<div id="bottom">
+  <div id="sharerow"><p id="shareinfo" class="note"></p><button id="unshare" hidden>공유 끝내기</button></div>
+  <div class="row"><button id="main">시작</button><button id="share">공유 시작</button><button id="more" aria-expanded="false">더보기</button></div>
+</div>
+<dialog id="cheer" aria-labelledby="cheertitle">
+  <svg viewBox="0 0 340 180" aria-hidden="true"><path fill="#ffd98a" d="M0 0h340v180H0z"/><circle cx="262" cy="74" r="34" fill="#ff8a5c"/>
+    <path fill="#7d93b8" d="M20 110V62h20v48zM48 110V34l14-10v86zM70 110V50h24v60zM102 110V72h18v38z"/><path fill="#1767b5" d="M0 108h340v72H0z"/><path fill="#4b92d4" d="M0 130q28-12 57 0t57 0 57 0 57 0 57 0 57 0v50H0z"/><path fill="#14263f" d="M96 158h148v8H96zM112 166h8v14h-8zM220 166h8v14h-8z"/>
+    <use href="#gull" x="118" y="52" width="108" height="108"/></svg>
+  <div><h2 id="cheertitle">박진영 도착!</h2><p id="cheertext"></p><button id="cheerok">지도 보기</button></div>
+</dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
 <script>
@@ -77,7 +123,8 @@ const MAX_ACC = 100;     // 오차가 이보다 큰 위치는 버림 (m)
 const MIN_MOVE = 5;      // 이만큼 움직여야 새 점으로 기록 (m)
 const MAX_SPEED = 90;    // 이보다 빠르면 GPS 튐으로 간주 (m/s)
 const ARRIVE = 80;       // 목적지에서 이 거리 안이면 도착 (m)
-// 네이버 지도 링크에서 가져온 목적지
+// 네이버 지도 링크에서 가져온 출발지와 도착지
+const DEFAULT_FROM = { name: '상계역 4호선', lat: 37.6607072, lon: 127.0733407 };
 const DEFAULT_DEST = { name: '띠오 데 산타바바라 송도센트럴파크 본점', lat: 37.3920282, lon: 126.6445354 };
 
 const $ = id => document.getElementById(id);
@@ -89,16 +136,20 @@ const say = (t, bad) => { $('status').textContent = t; $('status').className = b
 let tracks = load('tracks', []);
 let cur = load('current', null);
 let watch = null, since = 0, lock = null, newSeg = true, follow = true;
-let dest = load('dest', DEFAULT_DEST), pos = null;
+let { from: origin, to: dest } = load('route', { from: DEFAULT_FROM, to: DEFAULT_DEST });
+let pos = null, spot = null, cheered = false;
 
 /* 지도 */
-const map = window.L && L.map('map').setView([37.4599, 126.9519], 15);
+const map = window.L && L.map('map', { zoomControl: false }).setView([37.53, 126.86], 11);
 let line, dot, ring;
 if (map) {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-  line = L.polyline([], { color: '#e8452c', weight: 5 }).addTo(map);
+  line = L.polyline([], { color: '#d8432f', weight: 5 }).addTo(map);
   map.on('dragstart', () => follow = false);
 } else say('지도를 불러오지 못했어요. 기록은 가능해요.', true);
+const gull = at => L.marker(at, { icon: L.divIcon({ className: 'gull', iconSize: [56, 56], iconAnchor: [28, 52], html: '<svg><use href="#gull"/></svg>' }), zIndexOffset: 1000, title: '현재 위치' }).addTo(map);
+const bar = v => { $('bar').value = v; $('fill').style.width = $('walker').style.left = v + '%' };
+const sheet = on => { $('sheet').hidden = !on; $('more').setAttribute('aria-expanded', on); $('more').textContent = on ? '닫기' : '더보기' };
 const draw = t => line?.setLatLngs(t ? t.segs.map(s => s.map(p => [p[0], p[1]])) : []);
 
 /* 계산 */
@@ -120,7 +171,7 @@ function onFix({ coords: c, timestamp }) {
   const now = Date.now();
   const p = [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(timestamp) || now, c.altitude == null ? null : Math.round(c.altitude)];
   if (map) {
-    dot ??= L.circleMarker(p.slice(0, 2), { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
+    dot ??= gull(p.slice(0, 2));
     ring ??= L.circle(p.slice(0, 2), { radius: c.accuracy, color: '#2563eb', weight: 1, fillOpacity: .1 }).addTo(map);
     dot.setLatLng(p.slice(0, 2)); ring.setLatLng(p.slice(0, 2)).setRadius(c.accuracy);
     if (follow) map.setView(p.slice(0, 2), Math.max(map.getZoom(), 16));
@@ -128,7 +179,7 @@ function onFix({ coords: c, timestamp }) {
   if (c.accuracy > MAX_ACC) return say(`GPS 신호가 약해요 (오차 ${Math.round(c.accuracy)} m). 기다리는 중…`, true);
   say(`기록 중 · 오차 ${Math.round(c.accuracy)} m`);
   const seg = cur.segs.at(-1), last = seg?.at(-1);
-  pos = p; setTimeout(send);
+  pos = p; spot = p.slice(0, 2); setTimeout(send);
   if (newSeg || !last) { cur.segs.push([p]); newSeg = false; trip() }
   else {
     trip();
@@ -148,7 +199,7 @@ function start() {
   if (!isSecureContext) return say('HTTPS 주소로 열어야 GPS를 쓸 수 있어요.', true);
   if (!navigator.geolocation) return say('이 브라우저는 위치 기능을 지원하지 않아요.', true);
   if (!cur) { cur = { id: Date.now(), name: new Date().toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }), ms: 0, segs: [] }; meters = 0 }
-  newSeg = follow = true; pos = null; since = Date.now(); draw(cur);
+  newSeg = follow = true; pos = null; cheered = false; sheet(false); since = Date.now(); draw(cur);
   say('GPS를 찾는 중…');
   watch = navigator.geolocation.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   wake(); ui();
@@ -167,7 +218,7 @@ async function finish() {
     if (!save('tracks', next)) return;
     tracks = next; say('저장했어요.');
   } else say('움직인 기록이 없어서 저장하지 않았어요.');
-  const done = cur; cur = null;
+  sheet(false); const done = cur; cur = null;
   try { localStorage.removeItem('current') } catch {}
   pos = null; ui(); list(); stats(meters, done.ms);
 }
@@ -177,21 +228,39 @@ function parseLink(text) {
   const path = text.match(/(?:end-quick-path|directions)\/([^?\s]+)/)?.[1];
   const spots = (path || '').split('/').map(x => x.split(',')).filter(a => a.length > 2 && a[0] && Number.isFinite(+a[0]) && Number.isFinite(+a[1]));
   if (spots.length < 2) return null;
-  let [lon, lat, name] = spots.at(-1); lon = +lon; lat = +lat;
+  const pair = [spots[0], spots.at(-1)].map(spot1);
+  return pair.every(Boolean) ? { from: pair[0], to: pair[1] } : null;
+}
+function spot1([lon, lat, name]) {
+  lon = +lon; lat = +lat;
   if (Math.abs(lon) > 180) { lon = lon / 20037508.34 * 180; lat = Math.atan(Math.sinh(lat / 6378137)) * 180 / Math.PI }
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   try { name = decodeURIComponent(name) } catch {}
-  return { name: name || '목적지', lat, lon };
+  return { name: name || '이름 없는 곳', lat, lon };
 }
-let flag;
+let pins;
+function marks() {
+  $('from').textContent = origin.name; $('dest').textContent = dest.name;
+  if (!map) return;
+  pins?.remove();
+  const ends = [origin, dest].map(o => [o.lat, o.lon]);
+  const pin = (at, label, cls) => L.marker(at, { interactive: false, icon: L.divIcon({ className: 'pin ' + cls, iconSize: [0, 0], html: `<b>${label}</b>` }) });
+  // 점선은 실제 노선이 아니라 출발지와 도착지를 이은 직선
+  pins = L.layerGroup([L.polyline(ends, { color: '#1767b5', weight: 3, opacity: .55, dashArray: '2 9' }), pin(ends[0], '출발', 'on'), pin(ends[1], '도착', 'to')]).addTo(map);
+}
+const fitAll = () => { follow = false; map?.fitBounds([[origin.lat, origin.lon], [dest.lat, dest.lon], ...(spot ? [spot] : [])], { paddingTopLeft: [40, 190], paddingBottomRight: [60, 40] }) };
+function cheer() {
+  if (cheered) return; cheered = true;
+  $('cheertext').textContent = `${origin.name}에서 ${dest.name}까지 잘 왔어요.`;
+  $('cheer').showModal?.();
+}
 function trip() {
-  $('dest').textContent = dest.name;
   const d = [dest.lat, dest.lon];
-  if (map) { flag ??= L.circleMarker(d, { radius: 9, color: '#fff', weight: 3, fillColor: '#14161b', fillOpacity: 1 }).addTo(map).bindTooltip(''); flag.setLatLng(d).setTooltipContent(document.createTextNode(dest.name).textContent.replace(/[&<>]/g, '')) }
   const first = cur?.segs[0]?.[0], here = pos || cur?.segs.at(-1)?.at(-1);
-  if (!first || !here) { $('bar').value = 0; $('left').textContent = '출발 전'; $('eta').textContent = '-'; return }
-  const whole = gap(first, d), left = gap(here, d), there = left < ARRIVE, ms = elapsed();
-  $('bar').value = there || !whole ? 100 : Math.max(0, Math.min(100, (1 - left / whole) * 100));
+  if (!first || !here) { bar(0); $('left').textContent = '출발 전'; $('eta').textContent = '-'; return }
+  const whole = gap(first, d), total = gap([origin.lat, origin.lon], d), left = gap(here, d), there = left < ARRIVE, ms = elapsed();
+  bar(there || !total ? 100 : Math.max(0, Math.min(100, (1 - left / total) * 100)));
+  if (there && pos) cheer();
   $('left').textContent = there ? '도착했어요' : '직선거리 ' + fd(left) + ' 남음';
   // 지금까지 목적지에 가까워진 평균 속도로 추정
   const eta = !there && ms > 300000 && whole - left > 500 ? left / ((whole - left) / ms) : 0;
@@ -243,7 +312,7 @@ function send(now) {
   const trail = (cur?.segs || []).map(s => s.filter(p => p[2] >= room.from).map(p => [p[0], p[1]])).filter(s => s.length > 1);
   const step = Math.ceil(trail.reduce((n, s) => n + s.length, 0) / 200) || 1;
   post({ s: watch === null ? 'pause' : 'live', p: pos.slice(0, 3), trail: trail.map(s => s.filter((_, i) => i % step === 0 || i === s.length - 1)),
-    dest, bar: $('bar').value, left: $('left').textContent, eta: $('eta').textContent })
+    from: origin, dest, bar: $('bar').value, left: $('left').textContent, eta: $('eta').textContent })
     .then(() => { sentOk = Date.now(); shareUi() }, shareUi);
 }
 async function closeRoom() {
@@ -272,7 +341,7 @@ $('unshare').onclick = closeRoom;
 /* 보는 사람 화면 */
 async function viewer(id, k) {
   $('title').textContent = document.title = '박진영 실시간 위치';
-  for (const e of [$('own'), $('stats'), $('main').parentNode]) e.hidden = true;
+  $('bottom').hidden = true; origin = DEFAULT_FROM; dest = DEFAULT_DEST; marks(); bar(0); fitAll(); follow = true;
   $('left').textContent = ''; say('연결하는 중…');
   if (!window.mqtt || !isSecureContext) return say('위치를 불러올 수 없어요. 새로고침해 주세요.', true);
   let key, m = null, seen = 0;
@@ -291,12 +360,15 @@ async function viewer(id, k) {
       let o; try { o = await open(key, new Uint8Array(body)) } catch { return }
       if (!(o.at > seen)) return;
       seen = o.at; m = o;
-      if (o.s === 'end') { dot?.remove(); dot = null; line?.setLatLngs([]); $('trip').hidden = true; return tick() }
-      $('trip').hidden = false; dest = o.dest; pos = null; trip();
-      $('bar').value = o.bar; $('left').textContent = o.left; $('eta').textContent = o.eta;
+      if (o.s === 'end') { dot?.remove(); dot = spot = null; line?.setLatLngs([]); $('trip').hidden = true; return tick() }
+      $('trip').hidden = false; spot = o.p.slice(0, 2);
+      const from = o.from || origin, moved = from.lat !== origin.lat || from.lon !== origin.lon || o.dest.lat !== dest.lat || o.dest.lon !== dest.lon;
+      origin = from; dest = o.dest; if (moved) marks();
+      if (gap(spot, [dest.lat, dest.lon]) < ARRIVE) cheer(); else cheered = false;
+      bar(+o.bar || 0); $('left').textContent = o.left; $('eta').textContent = o.eta;
       if (map) {
         line.setLatLngs(o.trail); const at = o.p.slice(0, 2);
-        if (!dot) { dot = L.circleMarker(at, { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map); map.setView(at, 15) }
+        if (!dot) { dot = gull(at); map.setView(at, 15) }
         dot.setLatLng(at); if (follow) map.panTo(at);
       }
       tick();
@@ -329,7 +401,7 @@ async function importGpx(f) {
 /* 화면 */
 function show(t) {
   if (cur) return say('기록을 종료한 뒤에 볼 수 있어요.', true);
-  draw(t); stats(length(t), t.ms); map?.fitBounds(line.getBounds(), { padding: [30, 30] });
+  sheet(false); follow = false;  draw(t); stats(length(t), t.ms); map?.fitBounds(line.getBounds(), { padding: [30, 30] });
 }
 function ui() { $('main').textContent = watch !== null ? '일시정지' : cur ? '이어서 기록' : '시작'; $('stop').hidden = !cur; shareUi() }
 function list() {
@@ -348,16 +420,20 @@ function list() {
 }
 $('main').onclick = () => watch !== null ? pause() : start();
 $('stop').onclick = finish;
-$('setdest').onclick = () => { const d = parseLink($('link').value); if (!d) return say('링크에서 목적지를 찾지 못했어요.', true); dest = d; save('dest', d); $('link').value = ''; trip(); say('목적지를 바꿨어요.') };
+$('more').onclick = () => sheet($('sheet').hidden);
+$('locate').onclick = () => { if (!spot) return say('아직 위치가 없어요.'); follow = true; map?.setView(spot, Math.max(map.getZoom(), 15)) };
+$('whole').onclick = fitAll;
+$('cheerok').onclick = () => $('cheer').close();
+$('setdest').onclick = () => { const d = parseLink($('link').value); if (!d) return say('링크에서 출발지와 도착지를 찾지 못했어요.', true); origin = d.from; dest = d.to; cheered = false; save('route', d); $('link').value = ''; sheet(false); marks(); trip(); fitAll(); say('출발지와 도착지를 바꿨어요.') };
 $('import').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; if (f) importGpx(f); e.target.value = '' };
 document.addEventListener('visibilitychange', () => { if (watch === null) return; document.hidden ? persist() : wake() });
 addEventListener('pagehide', persist);
-setInterval(() => { if (watch !== null) { stats(); if (room && !document.hidden) { if (Date.now() - lastSent > 15000) send(true); shareUi() } } }, 1000);
+setInterval(() => { if (watch !== null) { stats(); if (room && !document.hidden) { if (Date.now() - lastSent > 5000) send(true); shareUi() } } }, 1000);
 const w = location.hash.match(/^#w=([\w-]+)\.([\w-]+)$/);
 addEventListener('hashchange', () => location.reload());
 if (w) { cur = null; viewer(w[1], w[2]) } else {
-ui(); list(); stats(); trip();
+ui(); list(); stats(); marks(); trip(); fitAll(); follow = true;
 if (cur) { draw(cur); if (map && line.getBounds().isValid()) map.fitBounds(line.getBounds(), { maxZoom: 17 }); say('끝내지 않은 기록이 있어요. 이어서 기록할 수 있어요.') }
 const saved = load('room', null); if (saved && window.mqtt) openRoom(saved);
 }
