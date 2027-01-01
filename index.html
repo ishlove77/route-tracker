@@ -24,8 +24,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #status.bad{color:var(--red)}
 #left{display:block;font-size:20px;font-weight:800}
 #track{position:relative;height:6px;margin:30px 14px 8px 6px;border-radius:3px;background:var(--line)}
-#track i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--sea)}
-#track u{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border:3px solid var(--sea);border-radius:50%;background:#fff}
+#track i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--red)}
+#track u{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border:3px solid var(--red);border-radius:50%;background:#fff}
 #track span{position:absolute;bottom:3px;width:32px;margin-left:-16px}
 #track svg{display:block;width:32px;height:32px}
 #ends{display:flex;word-break:keep-all;justify-content:space-between;gap:12px;font-size:13px;color:var(--sub)}
@@ -35,7 +35,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #tools button{width:48px;height:48px;padding:12px;border-radius:50%;background:#fff;box-shadow:0 3px 14px #14263f2e}
 #tools svg{display:block;width:24px;height:24px;fill:none;stroke:var(--sea);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gull{background:none;border:0}.gull svg{width:56px;height:56px;filter:drop-shadow(0 2px 3px #14263f66)}
-.pin{background:none;border:0}.pin b{display:block;width:max-content;transform:translate(-50%,-120%);padding:3px 10px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px}.pin.to b{background:var(--red)}
+.pin{background:none;border:0}.pin b{display:block;width:max-content;transform:translate(-50%,-120%);padding:3px 10px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px}.pin.to b{background:var(--sea)}
 #bottom{padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 #sharerow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 #sharerow button{min-height:44px;color:var(--red);background:#fdecea;flex:none}
@@ -159,7 +159,11 @@ if (map) {
 const gull = at => L.marker(at, { icon: L.divIcon({ className: 'gull', iconSize: [56, 56], iconAnchor: [28, 52], html: '<svg><use href="#gull"/></svg>' }), zIndexOffset: 1000, title: '현재 위치' }).addTo(map);
 const bar = v => { $('bar').value = v; $('fill').style.width = $('walker').style.left = v + '%' };
 const sheet = on => { $('sheet').hidden = !on; $('more').setAttribute('aria-expanded', on); $('more').textContent = on ? '닫기' : '더보기' };
-const draw = t => line?.setLatLngs(t ? t.segs.map(s => s.map(p => [p[0], p[1]])) : []);
+const draw = t => {
+  const s = t ? t.segs.map(s => s.map(p => [p[0], p[1]])) : [];
+  // 기록 중에는 멈췄던 구간도 현재 위치까지 이어서 그림
+  line?.setLatLngs(t && t === cur ? [...s.flat(), ...(pos && spot ? [spot] : [])] : s);
+};
 
 /* 계산 */
 const rad = d => d * Math.PI / 180;
@@ -193,7 +197,7 @@ function onFix({ coords: c, timestamp }) {
   else {
     trip();
     const d = gap(last, p), dt = (p[2] - last[2]) / 1000;
-    if (d < MIN_MOVE || dt <= 0 || d / dt > MAX_SPEED) return;
+    if (d < MIN_MOVE || dt <= 0 || d / dt > MAX_SPEED) return draw(cur);
     seg.push(p); meters += d;
   }
   persist(); draw(cur); stats();
@@ -247,7 +251,16 @@ function spot1([lon, lat, name]) {
   try { name = decodeURIComponent(name) } catch {}
   return { name: name || '이름 없는 곳', lat, lon };
 }
-let pins;
+let pins, came, rest, trailStart = null; // trailStart: GPS 기록의 첫 점 {p, t}
+// 빨간 실선: 온 길(GPS를 켜기 전에 지난 곳은 직선으로 이음), 파란 점선: 남은 길
+function legs() {
+  if (!map) return;
+  came ??= L.polyline([], { color: '#d8432f', weight: 5 }).addTo(map);
+  rest ??= L.polyline([], { color: '#1767b5', weight: 3, opacity: .6, dashArray: '2 9' }).addTo(map);
+  const before = stops().filter(o => !trailStart || !o.t || o.t < trailStart.t).map(at), join = trailStart?.p || spot;
+  came.setLatLngs(join ? [...before, join] : before);
+  rest.setLatLngs([spot || at(stops().at(-1)), at(dest)]);
+}
 function marks() {
   $('from').textContent = stops().map(o => o.name).join(' → '); $('dest').textContent = dest.name;
   const total = sum([...stops(), dest]) || 1;
@@ -257,9 +270,8 @@ function marks() {
   pins?.remove();
   const ends = [origin, dest].map(o => [o.lat, o.lon]);
   const pin = (p, label, cls) => L.marker(p, { interactive: false, icon: L.divIcon({ className: 'pin ' + cls, iconSize: [0, 0], html: `<b>${esc(label)}</b>` }) });
-  // 실선은 지나온 곳, 점선은 남은 구간. 둘 다 실제 노선이 아니라 직선
-  pins = L.layerGroup([L.polyline(stops().map(at), { color: '#1767b5', weight: 5 }), L.polyline([at(stops().at(-1)), ends[1]], { color: '#1767b5', weight: 3, opacity: .55, dashArray: '2 9' }),
-    ...via.map(o => L.circleMarker(at(o), { radius: 6, color: '#1767b5', weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false })), ...via.map(o => pin(at(o), o.name, 'on')), pin(ends[0], origin.name, 'on'), pin(ends[1], '도착', 'to')]).addTo(map);
+  pins = L.layerGroup([...via.map(o => L.circleMarker(at(o), { radius: 6, color: '#d8432f', weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false })), ...via.map(o => pin(at(o), o.name, 'on')), pin(ends[0], origin.name, 'on'), pin(ends[1], '도착', 'to')]).addTo(map);
+  legs();
 }
 const fitAll = () => { follow = false; map?.fitBounds([[origin.lat, origin.lon], [dest.lat, dest.lon], ...via.map(at), ...(spot ? [spot] : [])], { paddingTopLeft: [40, 190], paddingBottomRight: [60, 40] }) };
 function cheer() {
@@ -268,6 +280,7 @@ function cheer() {
   $('cheer').showModal?.();
 }
 function trip() {
+  const g = cur?.segs[0]?.[0]; trailStart = g ? { p: g.slice(0, 2), t: g[2] } : null; legs();
   const d = [dest.lat, dest.lon];
   const done = sum(stops()), leg = gap(at(stops().at(-1)), d), total = done + leg || 1;
   const first = cur?.segs[0]?.[0], here = pos || cur?.segs.at(-1)?.at(-1);
@@ -326,7 +339,7 @@ function send(now) {
   const trail = (cur?.segs || []).map(s => s.filter(p => p[2] >= room.from).map(p => [p[0], p[1]])).filter(s => s.length > 1);
   const step = Math.ceil(trail.reduce((n, s) => n + s.length, 0) / 200) || 1;
   post({ s: watch === null ? 'pause' : 'live', p: pos.slice(0, 3), trail: trail.map(s => s.filter((_, i) => i % step === 0 || i === s.length - 1)),
-    from: origin, via, dest, bar: $('bar').value, left: $('left').textContent, eta: $('eta').textContent })
+    t0: cur?.segs.flat().find(p => p[2] >= room.from)?.[2], from: origin, via, dest, bar: $('bar').value, left: $('left').textContent, eta: $('eta').textContent })
     .then(() => { sentOk = Date.now(); shareUi() }, shareUi);
 }
 async function closeRoom() {
@@ -374,14 +387,15 @@ async function viewer(id, k) {
       let o; try { o = await open(key, new Uint8Array(body)) } catch { return }
       if (!(o.at > seen)) return;
       seen = o.at; m = o;
-      if (o.s === 'end') { dot?.remove(); dot = spot = null; line?.setLatLngs([]); $('trip').hidden = true; return tick() }
+      if (o.s === 'end') { dot?.remove(); dot = spot = null; line?.setLatLngs([]); $('trip').hidden = true; trailStart = null; legs(); return tick() }
       $('trip').hidden = false; spot = o.p.slice(0, 2);
       const next = [o.from || origin, o.via || [], o.dest], moved = JSON.stringify(next) !== JSON.stringify([origin, via, dest]);
       [origin, via, dest] = next; if (moved) marks();
+      trailStart = o.trail[0] ? { p: o.trail[0][0], t: o.t0 || 0 } : null; legs();
       if (gap(spot, [dest.lat, dest.lon]) < ARRIVE) cheer(); else cheered = false;
       bar(+o.bar || 0); $('left').textContent = o.left; $('eta').textContent = o.eta;
       if (map) {
-        line.setLatLngs(o.trail); const at = o.p.slice(0, 2);
+        const at = o.p.slice(0, 2); line.setLatLngs(o.trail.length ? [...o.trail.flat(), at] : []);
         if (!dot) { dot = gull(at); map.setView(at, 15) }
         dot.setLatLng(at); if (follow) map.panTo(at);
       }
@@ -445,7 +459,7 @@ $('addvia').onclick = () => {
   const name = $('vianame').value.trim();
   if (!name) return say('지나온 곳 이름을 적어주세요.', true);
   if (!pos) return say('시작을 눌러 현재 위치를 먼저 잡아주세요.', true);
-  via = [...via, { name, lat: pos[0], lon: pos[1] }]; $('vianame').value = ''; sheet(false); routeChanged(name + ' 추가했어요.');
+  via = [...via, { name, lat: pos[0], lon: pos[1], t: Date.now() }]; $('vianame').value = ''; sheet(false); routeChanged(name + ' 추가했어요.');
 };
 $('undo').onclick = () => { const o = via.at(-1); via = via.slice(0, -1); routeChanged(o.name + ' 지웠어요.') };
 $('import').onclick = () => $('file').click();
